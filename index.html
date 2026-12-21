@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Amazon">
+<meta name="robots" content="noindex">
+<title>Amazon 売上・在庫</title>
+<style>
+body{margin:0;background:#eef0ea;color:#17201b;font-family:-apple-system,"Hiragino Sans",sans-serif;font-size:15px;line-height:1.6}
+.w{max-width:560px;margin:0 auto;padding:0 12px 40px}
+h1{font-size:17px;margin:0;padding:14px 0 8px}
+.date{font-size:12px;color:#5d6a62;margin:0 0 8px}
+nav{position:-webkit-sticky;position:sticky;top:0;background:#eef0ea;padding:6px 0;display:flex;z-index:2}
+nav a{flex:1;text-align:center;padding:9px 0;margin:0 2px;border-bottom:3px solid #c5ccc4;color:#17201b;font-weight:700;font-size:13px;cursor:pointer}
+nav a.on{border-color:#17603f;color:#17603f}
+.hero{background:#17603f;color:#fff;border-radius:6px;padding:16px;margin:8px 0 12px}
+.hero b{display:block;font-size:40px;line-height:1.2;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:#0d3d28;margin:10px 0}
+.bar i{display:block;height:10px;background:#f2c94c}
+.c{background:#fff;border-radius:6px;padding:12px 14px;margin:0 0 12px;overflow-x:auto}
+.c h2{font-size:14px;margin:0 0 8px;padding-bottom:6px;border-bottom:2px solid #17201b}
+.line{padding:5px 0;border-bottom:1px dotted #cfd5ce}
+table{border-collapse:collapse;width:100%;font-size:13px;font-variant-numeric:tabular-nums;margin-top:6px}
+td,th{border-bottom:1px solid #e3e7e1;padding:9px 4px;text-align:right}
+th{font-size:11px;color:#5d6a62}
+td:first-child,th:first-child{text-align:left}
+.bad{color:#c0362c;font-weight:700}.warn{color:#a96500;font-weight:700}.good{color:#17603f;font-weight:700}
+details{margin:8px 0}summary{padding:10px 0;color:#5d6a62}
+input{display:block;margin:8px 0;font-size:15px;max-width:100%}
+textarea{width:100%;box-sizing:border-box;height:70px;font-size:16px}
+button{background:#777;color:#fff;border:0;border-radius:6px;padding:10px 14px;margin:8px 8px 0 0;font-size:15px}
+button.go{background:#17603f}
+</style>
+</head>
+<body>
+<div class="w">
+<h1>Amazon 売上・在庫</h1>
+<div id="out"></div>
+<details id="load"><summary>データの読み込み・削除</summary>
+<p>① ファイルから読み込む</p>
+<input id="f" type="file">
+<p>② または下の欄に貼り付けて「読み込む」</p>
+<textarea id="t"></textarea>
+<button id="p" class="go">貼り付けた内容を読み込む</button><button id="del">消す</button>
+</details>
+</div>
+<script>
+(function(){
+var KEY='amazonData';
+var out=document.getElementById('out');
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function cell(c,head,col){
+  var k='',v=parseFloat(c);
+  if(/^−/.test(c))k='bad';
+  else if(head==='ACOS'&&col&&!isNaN(v))k=v>=30?'bad':v>=22?'warn':'good';
+  return k?' class="'+k+'"':'';
+}
+function card(s){
+  var h='<div class="c"><h2>'+esc(s.title)+'</h2>';
+  (s.lines||[]).forEach(function(l){h+='<div class="line'+(/＝ −|不足/.test(l)?' bad':'')+'">'+esc(l)+'</div>';});
+  if(s.table){
+    h+='<table>';
+    s.table.forEach(function(r,i){
+      var t=i?'td':'th';
+      h+='<tr>'+r.map(function(c,j){return '<'+t+(i?cell(String(c),s.table[0][j],j):'')+'>'+esc(c)+'</'+t+'>';}).join('')+'</tr>';
+    });
+    h+='</table>';
+  }
+  return h+'</div>';
+}
+function hero(s){
+  var l=s.lines||[],first=String(l[0]||''),m=first.match(/([\d.]+)%/);
+  var h='<div class="hero">'+esc(s.title)+'<b>'+esc(first.split(' ／ ')[0])+'</b>'+esc(first.split(' ／ ')[1]||'');
+  if(m)h+='<div class="bar"><i style="width:'+Math.min(100,parseFloat(m[1]))+'%"></i></div>';
+  l.slice(1).forEach(function(x){h+='<div>'+esc(x)+'</div>';});
+  return h+'</div>';
+}
+function show(d){
+  var all=d.sections||[],names=['今','広告','在庫'],pages=['','',''];
+  all.forEach(function(s,i){
+    var n=/広告（|キャンペーン/.test(s.title)?1:/在庫/.test(s.title)?2:0;
+    pages[n]+=(i===0&&/ゴール/.test(s.title))?hero(s):card(s);
+  });
+  out.innerHTML='<div class="date">'+esc(d.updated||'')+'</div><nav>'+names.map(function(n){return '<a>'+n+'</a>';}).join('')+'</nav>'+pages.map(function(p){return '<section>'+p+'</section>';}).join('');
+  var tabs=out.getElementsByTagName('a'),secs=out.getElementsByTagName('section');
+  function pick(n){for(var i=0;i<3;i++){tabs[i].className=i===n?'on':'';secs[i].style.display=i===n?'block':'none';}}
+  [0,1,2].forEach(function(i){tabs[i].onclick=function(){pick(i);};});
+  pick(0);
+  document.getElementById('load').open=false;
+}
+function empty(){out.innerHTML='<p>データがまだありません。下の①か②で読み込んでください。</p>';document.getElementById('load').open=true;}
+document.getElementById('f').onchange=function(e){
+  var file=e.target.files[0];
+  if(!file)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var d=JSON.parse(r.result);
+      show(d);
+      try{localStorage.setItem(KEY,r.result);}catch(x){}
+    }catch(x){alert('このファイルは読み込めませんでした');}
+    e.target.value='';
+  };
+  r.readAsText(file);
+};
+document.getElementById('del').onclick=function(){
+  try{localStorage.removeItem(KEY);}catch(x){}
+  empty();
+};
+document.getElementById('p').onclick=function(){
+  var t=document.getElementById('t');
+  try{
+    var text=t.value.trim();
+    show(JSON.parse(text));
+    try{localStorage.setItem(KEY,text);}catch(x){}
+    t.value='';
+  }catch(x){alert('読み込めませんでした。全部コピーできているか確認してください');}
+};
+var saved=null;
+try{saved=localStorage.getItem(KEY);}catch(x){}
+if(saved){show(JSON.parse(saved));}else{empty();}
+})();
+</script>
+</body>
+</html>
