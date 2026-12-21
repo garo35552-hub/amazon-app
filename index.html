@@ -36,6 +36,7 @@ button.go{background:#17603f}
 .tag{float:right;font-size:12px;padding:1px 8px;border-radius:4px;color:#fff;background:#777}.tag.g{background:#17603f}.tag.w{background:#a96500}.tag.b{background:#c0362c}
 .gauge{height:8px;background:#e3e7e1;margin:3px 0 10px}.gauge i{display:block;height:8px;background:#17603f}
 .days{display:flex;align-items:flex-end;height:70px;margin:8px 0 2px}.days span{flex:1;display:flex;align-items:flex-end;height:70px;margin-right:2px}.days i{display:block;width:50%;background:#c5ccc4}.days i+i{background:#c0362c}
+.lk{color:#17603f;text-decoration:underline;display:inline-block;padding:4px 0}
 </style>
 </head>
 <body>
@@ -61,6 +62,13 @@ function cell(c,head,col){
   else if(head==='ACOS'&&col&&!isNaN(v))k=v>=30?'bad':v>=22?'warn':'good';
   return k?' class="'+k+'"':'';
 }
+var links={};
+function item(c,head){
+  if(head!=='商品'||c==='合計'||c==='その他')return esc(c);
+  var u=links[c];
+  if(!/^https:\/\/www\.amazon\.co\.jp\//.test(u||''))u='https://www.amazon.co.jp/s?k='+encodeURIComponent(c);
+  return '<a class="lk" target="_blank" rel="noopener" href="'+esc(u)+'">'+esc(c)+' ↗</a>';
+}
 function card(s){
   var h='<div class="c"><h2>'+esc(s.title)+'</h2>';
   (s.lines||[]).forEach(function(l){h+='<div class="line'+(/＝ −|不足/.test(l)?' bad':'')+'">'+esc(l)+'</div>';});
@@ -68,7 +76,7 @@ function card(s){
     h+='<table>';
     s.table.forEach(function(r,i){
       var t=i?'td':'th';
-      h+='<tr>'+r.map(function(c,j){return '<'+t+(i?cell(String(c),s.table[0][j],j):'')+'>'+esc(c)+'</'+t+'>';}).join('')+'</tr>';
+      h+='<tr>'+r.map(function(c,j){return '<'+t+(i?cell(String(c),s.table[0][j],j):'')+'>'+(i&&!j?item(String(c),s.table[0][0]):esc(c))+'</'+t+'>';}).join('')+'</tr>';
     });
     h+='</table>';
   }
@@ -103,6 +111,7 @@ function adCard(p){
   return h+words('売れている言葉',p.win)+words('お金だけかかっている言葉',p.lose)+'</div>';
 }
 function show(d){
+  links=d.links||{};
   var all=d.sections||[],names=['今','広告','在庫'],pages=['','',''];
   all.forEach(function(s,i){
     var n=/広告（|キャンペーン/.test(s.title)?1:/在庫/.test(s.title)?2:0;
@@ -113,7 +122,7 @@ function show(d){
     pages[1]='<div class="hero">広告全体のACOS<b>'+pct(c,v)+'</b>広告費 '+yen(c)+' ／ 広告売上 '+yen(v)+'</div>'+d.ads.map(adCard).join('')+pages[1];
   }
   out.innerHTML='<div class="date">'+esc(d.updated||'')+'</div><nav>'+names.map(function(n){return '<a>'+n+'</a>';}).join('')+'</nav>'+pages.map(function(p){return '<section>'+p+'</section>';}).join('');
-  var tabs=out.getElementsByTagName('a'),secs=out.getElementsByTagName('section');
+  var tabs=out.getElementsByTagName('nav')[0].getElementsByTagName('a'),secs=out.getElementsByTagName('section');
   function pick(n){for(var i=0;i<3;i++){tabs[i].className=i===n?'on':'';secs[i].style.display=i===n?'block':'none';}}
   [0,1,2].forEach(function(i){tabs[i].onclick=function(){pick(i);};});
   pick(0);
