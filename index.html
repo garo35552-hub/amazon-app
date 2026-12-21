@@ -32,6 +32,10 @@ input{display:block;margin:8px 0;font-size:15px;max-width:100%}
 textarea{width:100%;box-sizing:border-box;height:70px;font-size:16px}
 button{background:#777;color:#fff;border:0;border-radius:6px;padding:10px 14px;margin:8px 8px 0 0;font-size:15px}
 button.go{background:#17603f}
+.row{display:flex;flex-wrap:wrap;margin:4px -4px}.row div{width:33.33%;box-sizing:border-box;padding:4px;font-size:11px;color:#5d6a62}.row b{display:block;font-size:17px;color:#17201b}
+.tag{float:right;font-size:12px;padding:1px 8px;border-radius:4px;color:#fff;background:#777}.tag.g{background:#17603f}.tag.w{background:#a96500}.tag.b{background:#c0362c}
+.gauge{height:8px;background:#e3e7e1;margin:3px 0 10px}.gauge i{display:block;height:8px;background:#17603f}
+.days{display:flex;align-items:flex-end;height:70px;margin:8px 0 2px}.days span{flex:1;display:flex;align-items:flex-end;height:70px;margin-right:2px}.days i{display:block;width:50%;background:#c5ccc4}.days i+i{background:#c0362c}
 </style>
 </head>
 <body>
@@ -77,12 +81,37 @@ function hero(s){
   l.slice(1).forEach(function(x){h+='<div>'+esc(x)+'</div>';});
   return h+'</div>';
 }
+function yen(n){return Math.round(n).toLocaleString()+'円';}
+function pct(a,b){return b?(a/b*100).toFixed(1)+'%':'—';}
+function adCard(p){
+  var acos=p.sales?p.cost/p.sales*100:null,price=p.orders?p.sales/p.orders:0,be=p.profit&&price?p.profit/price*100:null;
+  var tag=['','データ不足'];
+  if(be!==null)tag=acos<=be*0.6?['g','伸ばす候補']:acos<=be?['w','様子見']:['b','赤字'];
+  else if(p.profit&&p.cost>=p.profit)tag=['b','売れず出費'];
+  var h='<div class="c"><h2><span class="tag '+tag[0]+'">'+tag[1]+'</span>'+esc(p.name)+'</h2><div class="row">';
+  var cpc=p.clicks?p.cost/p.clicks:0,max=p.profit&&p.clicks&&p.orders?p.profit*p.orders/p.clicks:null;
+  [['ACOS',pct(p.cost,p.sales)],['広告費',yen(p.cost)],['広告売上',yen(p.sales)],['クリック単価',p.clicks?yen(cpc):'—'],['クリック数',p.clicks],['注文数',p.orders],['クリック率',pct(p.clicks,p.imp)],['購入率',pct(p.orders,p.clicks)],['1注文の広告費',p.orders?yen(p.cost/p.orders):'—']].forEach(function(x){h+='<div>'+x[0]+'<b>'+x[1]+'</b></div>';});
+  h+='</div>';
+  if(be!==null)h+='<div class="line">利益が残るACOSの上限（推定） <b>'+be.toFixed(0)+'%</b></div><div class="gauge"><i style="width:'+Math.min(100,acos/be*100)+'%;background:'+(acos>be?'#c0362c':acos>be*0.6?'#a96500':'#17603f')+'"></i></div>';
+  if(max!==null)h+='<div class="line">利益が残るクリック単価の上限 <b>'+yen(max)+'</b>（今 '+yen(cpc)+'）</div>';
+  var top=1;(p.daily||[]).forEach(function(x){top=Math.max(top,x[0],x[1]/5);});
+  h+='<div class="days">'+(p.daily||[]).map(function(x){return '<span><i style="height:'+(x[1]/5/top*70)+'px"></i><i style="height:'+(x[0]/top*70)+'px"></i></span>';}).join('')+'</div><div class="date">12/1から日ごと　灰＝売上（5分の1の縮尺）　赤＝広告費</div>';
+  function words(title,list){
+    if(!list||!list.length)return '';
+    return '<details><summary>'+title+'（'+list.length+'）</summary><table><tr><th>検索された言葉</th><th>クリック</th><th>広告費</th><th>注文</th><th>ACOS</th></tr>'+list.map(function(w){return '<tr><td>'+esc(w[0])+'</td><td>'+w[1]+'</td><td>'+yen(w[2])+'</td><td>'+w[3]+'</td><td>'+pct(w[2],w[4])+'</td></tr>';}).join('')+'</table></details>';
+  }
+  return h+words('売れている言葉',p.win)+words('お金だけかかっている言葉',p.lose)+'</div>';
+}
 function show(d){
   var all=d.sections||[],names=['今','広告','在庫'],pages=['','',''];
   all.forEach(function(s,i){
     var n=/広告（|キャンペーン/.test(s.title)?1:/在庫/.test(s.title)?2:0;
     pages[n]+=(i===0&&/ゴール/.test(s.title))?hero(s):card(s);
   });
+  if(d.ads){
+    var c=0,v=0;d.ads.forEach(function(p){c+=p.cost;v+=p.sales;});
+    pages[1]='<div class="hero">広告全体のACOS<b>'+pct(c,v)+'</b>広告費 '+yen(c)+' ／ 広告売上 '+yen(v)+'</div>'+d.ads.map(adCard).join('')+pages[1];
+  }
   out.innerHTML='<div class="date">'+esc(d.updated||'')+'</div><nav>'+names.map(function(n){return '<a>'+n+'</a>';}).join('')+'</nav>'+pages.map(function(p){return '<section>'+p+'</section>';}).join('');
   var tabs=out.getElementsByTagName('a'),secs=out.getElementsByTagName('section');
   function pick(n){for(var i=0;i<3;i++){tabs[i].className=i===n?'on':'';secs[i].style.display=i===n?'block':'none';}}
