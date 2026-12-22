@@ -91,12 +91,26 @@ function hero(s){
 }
 function yen(n){return Math.round(n).toLocaleString()+'円';}
 function pct(a,b){return b?(a/b*100).toFixed(1)+'%':'—';}
+var adsFrom=null;
+function dayLabel(i){var b=adsFrom.split('-'),d=new Date(+b[0],+b[1]-1,+b[2]+i);return (d.getMonth()+1)+'/'+d.getDate();}
+function startLine(p){
+  if(!adsFrom||!p.daily)return '';
+  var f=-1,l=-1,i;
+  for(i=0;i<p.daily.length;i++){if(p.daily[i][0]>0){if(f<0)f=i;l=i;}}
+  var t;
+  if(f<0)t='今月は出稿なし';
+  else{
+    t=f===0?'広告開始：'+dayLabel(0)+'より前から（今月は'+dayLabel(0)+'〜）':'広告開始：'+dayLabel(f);
+    if(l<p.daily.length-1)t+='　最後の出稿：'+dayLabel(l)+'（その後は出稿なし）';
+  }
+  return '<div class="line"><b>'+t+'</b></div>';
+}
 function adCard(p){
   var acos=p.sales?p.cost/p.sales*100:null,price=p.orders?p.sales/p.orders:0,be=p.profit&&price?p.profit/price*100:null;
   var tag=['','データ不足'];
   if(be!==null)tag=acos<=be*0.6?['g','伸ばす候補']:acos<=be?['w','様子見']:['b','赤字'];
   else if(p.profit&&p.cost>=p.profit)tag=['b','売れず出費'];
-  var h='<div class="c"><h2><span class="tag '+tag[0]+'">'+tag[1]+'</span>'+esc(p.name)+'</h2><div class="row">';
+  var h='<div class="c"><h2><span class="tag '+tag[0]+'">'+tag[1]+'</span>'+esc(p.name)+'</h2>'+startLine(p)+'<div class="row">';
   var cpc=p.clicks?p.cost/p.clicks:0,max=p.profit&&p.clicks&&p.orders?p.profit*p.orders/p.clicks:null;
   [['ACOS',pct(p.cost,p.sales)],['広告費',yen(p.cost)],['広告売上',yen(p.sales)],['クリック単価',p.clicks?yen(cpc):'—'],['クリック数',p.clicks],['注文数',p.orders],['クリック率',pct(p.clicks,p.imp)],['購入率',pct(p.orders,p.clicks)],['1注文の広告費',p.orders?yen(p.cost/p.orders):'—']].forEach(function(x){h+='<div>'+x[0]+'<b>'+x[1]+'</b></div>';});
   h+='</div>';
@@ -111,7 +125,7 @@ function adCard(p){
   return h+words('売れている言葉',p.win)+words('お金だけかかっている言葉',p.lose)+'</div>';
 }
 function show(d){
-  links=d.links||{};
+  links=d.links||{};adsFrom=d.adsFrom||null;
   var all=d.sections||[],names=['今','広告','在庫'],pages=['','',''];
   all.forEach(function(s,i){
     var n=/広告（|キャンペーン/.test(s.title)?1:/在庫/.test(s.title)?2:0;
