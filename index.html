@@ -37,11 +37,22 @@ button.go{background:#17603f}
 .gauge{height:8px;background:#e3e7e1;margin:3px 0 10px}.gauge i{display:block;height:8px;background:#17603f}
 .days{display:flex;align-items:flex-end;height:70px;margin:8px 0 2px}.days span{flex:1;display:flex;align-items:flex-end;height:70px;margin-right:2px}.days i{display:block;width:50%;background:#c5ccc4}.days i+i{background:#c0362c}
 .lk{color:#17603f;text-decoration:underline;display:inline-block;padding:4px 0}
+.sw{display:flex;margin:0 0 8px}.sw button{flex:1;margin:0;border-radius:0;background:#dde2da;color:#17201b;font-weight:700}.sw button.on{background:#17201b;color:#fff}
+.rk{display:flex;align-items:center;padding:8px 0;border-bottom:1px solid #e3e7e1}.rk label{flex:1;font-weight:700}.rk input{margin:0 6px 0 8px;width:76px;height:48px;font-size:22px;text-align:center;border:1px solid #c5ccc4;border-radius:6px}
 </style>
 </head>
 <body>
 <div class="w">
 <h1>Amazon 売上・在庫</h1>
+<div class="sw"><button id="m0" class="on">売上・在庫</button><button id="m1">順位を打つ</button></div>
+<div id="rank" style="display:none">
+<div class="c"><h2>検索順位（何番目かを数字で）</h2><div id="rkrows"></div>
+<button id="rksave" class="go">保存する</button><div id="rkmsg" class="line" role="status"></div></div>
+<div class="c"><h2>保存した記録</h2><div id="rklog"></div>
+<button id="rkcopy" class="go">まだ送っていない分をコピー</button>
+<textarea id="rkout" readonly style="display:none"></textarea></div>
+</div>
+<div id="main">
 <div id="out"></div>
 <details id="load"><summary>データの読み込み・削除</summary>
 <p>① ファイルから読み込む</p>
@@ -50,6 +61,7 @@ button.go{background:#17603f}
 <textarea id="t"></textarea>
 <button id="p" class="go">貼り付けた内容を読み込む</button><button id="del">消す</button>
 </details>
+</div>
 </div>
 <script>
 (function(){
@@ -173,6 +185,57 @@ document.getElementById('p').onclick=function(){
 var saved=null;
 try{saved=localStorage.getItem(KEY);}catch(x){}
 if(saved){show(JSON.parse(saved));}else{empty();}
+})();
+</script>
+<script>
+(function(){
+var WORDS=['カビハイター 排水口','お風呂はいすいこう洗浄','かためるテンプル','イロカ 洗濯洗剤','熱さまシート','ジフ クレンザー','キッチンハイター 600ml','シャイニームーン 詰め替え'];
+var KEY='rankLog';
+function $(i){return document.getElementById(i);}
+function load(){try{return JSON.parse(localStorage.getItem(KEY))||[];}catch(e){return [];}}
+function store(l){try{localStorage.setItem(KEY,JSON.stringify(l));return true;}catch(e){return false;}}
+function two(n){return (n<10?'0':'')+n;}
+function stamp(t){var d=new Date(t);return d.getFullYear()+'-'+two(d.getMonth()+1)+'-'+two(d.getDate())+' '+two(d.getHours())+':'+two(d.getMinutes());}
+var inputs=WORDS.map(function(w,i){
+  var r=document.createElement('div');r.className='rk';
+  var l=document.createElement('label');l.textContent=w;l.htmlFor='rk'+i;
+  var n=document.createElement('input');n.id='rk'+i;n.inputMode='numeric';n.autocomplete='off';
+  r.appendChild(l);r.appendChild(n);r.appendChild(document.createTextNode('番目'));$('rkrows').appendChild(r);return n;
+});
+function draw(){
+  var l=load(),box=$('rklog');box.textContent='';
+  l.slice().reverse().slice(0,20).forEach(function(x){
+    var d=document.createElement('div');d.className='line';
+    d.textContent=stamp(x.at)+(x.sent?'（コピー済み）':'')+'　'+x.items.map(function(a){return a[0]+' '+a[1]+'番目';}).join(' ／ ');
+    box.appendChild(d);
+  });
+  if(!l.length)box.textContent='まだありません';
+}
+function mode(n){$('main').style.display=n?'none':'block';$('rank').style.display=n?'block':'none';$('m0').className=n?'':'on';$('m1').className=n?'on':'';}
+$('m0').onclick=function(){mode(0);};$('m1').onclick=function(){mode(1);};
+$('rksave').onclick=function(){
+  var items=[];
+  for(var i=0;i<WORDS.length;i++){
+    var v=inputs[i].value.replace(/[０-９]/g,function(c){return String.fromCharCode(c.charCodeAt(0)-65248);}).trim();
+    if(!v)continue;
+    if(!/^[1-9]\d{0,2}$/.test(v)){$('rkmsg').textContent=WORDS[i]+' は数字だけで打ってください';inputs[i].focus();return;}
+    items.push([WORDS[i],+v]);
+  }
+  if(!items.length){$('rkmsg').textContent='1語以上打ってください';return;}
+  var l=load(),at=Date.now();l.push({at:at,items:items});
+  if(!store(l)){$('rkmsg').textContent='保存できませんでした';return;}
+  inputs.forEach(function(n){n.value='';});
+  $('rkmsg').textContent='保存しました（'+stamp(at)+'・'+items.length+'語）';draw();
+};
+$('rkcopy').onclick=function(){
+  var l=load(),todo=l.filter(function(x){return !x.sent;});
+  if(!todo.length){$('rkmsg').textContent='新しい記録はありません';this.textContent='新しい記録はありません';return;}
+  var text='順位打った\n'+todo.map(function(x){return stamp(x.at)+'\n'+x.items.map(function(a){return a[0]+'='+a[1];}).join('\n');}).join('\n'),b=this,o=$('rkout');
+  function done(){todo.forEach(function(x){x.sent=true;});store(l);draw();b.textContent='コピーしました。Claudeに貼ってください';}
+  function manual(){o.style.display='block';o.value=text;o.select();b.textContent='下の文字を全部コピーしてください';}
+  if(navigator.clipboard)navigator.clipboard.writeText(text).then(done,manual);else manual();
+};
+draw();
 })();
 </script>
 </body>
